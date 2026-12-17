@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>กล้องฟิล์ม 36 ภาพ - Google Drive Sync</title>
+    <!-- โหลด Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- โหลด Font Awesome สำหรับไอคอน -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- โหลดฟอนต์ Kanit และ Share Tech Mono สำหรับตัวเลขนับภาพ -->
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Kanit', 'sans-serif'],
+                        mono: ['"Share Tech Mono"', 'monospace'],
+                    },
+                    colors: {
+                        film: {
+                            dark: '#141414',
+                            body: '#222222',
+                            accent: '#f59e0b',
+                            red: '#ef4444'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* ป้องกันการเลื่อนและซูมบนมือถือ */
+        body {
+            background-color: #141414;
+            color: #ffffff;
+            overscroll-behavior: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        /* พื้นผิวหนังสีดำแบบบอดี้กล้องฟิล์มวินเทจ */
+        .film-leather {
+            background-color: #181818;
+            background-image: radial-gradient(rgba(255,255,255,0.06) 1px, transparent 0),
+                              radial-gradient(rgba(0,0,0,0.45) 1px, transparent 0);
+            background-size: 6px 6px;
+            background-position: 0 0, 3px 3px;
+        }
+        /* แถบโลหะปัดเงาแบบกล้องฟิล์มคลาสสิก */
+        .film-metal {
+            background: linear-gradient(180deg, #3a3a3e 0%, #242427 48%, #1a1a1c 100%);
+            border-bottom: 1px solid #0d0d0e;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 6px rgba(0,0,0,0.6);
+        }
+        /* ปุ่มชัตเตอร์โลหะแบบคลาสสิก */
+        .retro-shutter {
+            background: radial-gradient(circle at 35% 35%, #f5f5f5 0%, #cfcfcf 45%, #8a8a8e 100%);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.7), inset 0 2px 3px rgba(255,255,255,0.9), inset 0 -2px 4px rgba(0,0,0,0.35);
+        }
+        /* เอฟเฟกต์แสงแฟลชตอนกดถ่าย */
+        @keyframes flashEffect {
+            0% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+        .flash-animate {
+            animation: flashEffect 0.35s ease-out forwards;
+        }
+        /* ปรับแต่ง Scrollbar สำหรับแกลเลอรี */
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #444;
+            border-radius: 4px;
+        }
+        /* ซ่อน scrollbar สำหรับแถบเลือกฟิล์ม */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="h-[100dvh] w-full flex flex-col overflow-hidden bg-film-dark">
+
+    <!-- หน้าต้อนรับก่อนเข้าใช้งานกล้อง (Landing Screen) -->
+    <div id="welcome-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-end p-8 bg-cover bg-center bg-no-repeat transition-opacity duration-500" style="background-image: url('https://drive.google.com/thumbnail?id=16dmAqgO804njq4s25sWCYG75oKgSiyzI&sz=w1600');">
+        <!-- เลเยอร์ไล่เฉดสีดำด้านล่างเพื่อให้อ่านข้อความและปุ่มได้ชัดเจน -->
+        <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-black/20 pointer-events-none"></div>
+        
+        <div class="relative z-10 flex flex-col items-center text-center w-full max-w-xs mb-6">
+            <div class="flex items-center space-x-2 mb-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
+                <span class="font-semibold tracking-wider text-2xl text-white drop-shadow">TODAY <span class="text-film-accent">CAM</span></span>
+            </div>
+            <p class="text-sm text-zinc-200/90 mb-6 drop-shadow">บันทึกความทรงจำสไตล์กล้องฟิล์ม 36 ภาพ</p>
+            <button id="btn-enter-camera" class="w-full py-3.5 px-6 bg-film-accent hover:bg-amber-400 text-black font-semibold rounded-full shadow-2xl transition active:scale-95 flex items-center justify-center space-x-2">
+                <i class="fa-solid fa-clapperboard text-base"></i>
+                <span>เปิดม้วนฟิล์ม</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- หน้ากรอกชื่อผู้ใช้งาน (ภาษาอังกฤษ) -->
+    <div id="username-screen" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center p-6 bg-film-dark/95 backdrop-blur-md transition-opacity duration-300">
+        <div class="w-full max-w-xs bg-film-body border border-zinc-800 rounded-3xl p-6 shadow-2xl text-center">
+            <div class="w-14 h-14 rounded-full bg-film-accent/15 flex items-center justify-center mx-auto mb-4">
+                <i class="fa-solid fa-film text-2xl text-film-accent"></i>
+            </div>
+            <h2 class="text-lg font-semibold text-white mb-1">กรอกชื่อผู้ใช้งาน</h2>
+            <p class="text-xs text-zinc-400 mb-5">กรุณาระบุชื่อเป็นภาษาอังกฤษ (เช่น John, Alex)<br>เพื่อใช้ระบุชื่อไฟล์ภาพในม้วนฟิล์มของคุณ</p>
+
+            <div class="mb-2 text-left">
+                <input id="input-username" type="text" placeholder="English name (A-Z, 0-9)" maxlength="20" autocomplete="off"
+                    class="w-full px-4 py-3 bg-zinc-900 border border-zinc-700 focus:border-film-accent focus:outline-none rounded-xl text-white text-center font-mono tracking-wider placeholder:text-zinc-500 placeholder:font-sans placeholder:tracking-normal">
+            </div>
+            <p id="username-error" class="hidden text-xs text-red-400 mb-4">กรุณากรอกชื่อเป็นภาษาอังกฤษหรือตัวเลขเท่านั้น</p>
+
+            <button id="btn-confirm-username" class="w-full mt-3 py-3.5 px-6 bg-film-accent hover:bg-amber-400 text-black font-semibold rounded-full shadow-lg transition active:scale-95 flex items-center justify-center space-x-2">
+                <i class="fa-solid fa-check"></i>
+                <span>ยืนยัน</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- หน้ายืนยันพร้อมเริ่มถ่ายภาพ -->
+    <div id="ready-screen" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center p-6 bg-film-dark/95 backdrop-blur-md transition-opacity duration-300">
+        <div class="w-full max-w-xs bg-film-body border border-zinc-800 rounded-3xl p-6 shadow-2xl text-center">
+            <div class="w-16 h-16 rounded-full bg-emerald-500/15 flex items-center justify-center mx-auto mb-4">
+                <i class="fa-solid fa-circle-check text-3xl text-emerald-400"></i>
+            </div>
+            <h2 class="text-lg font-semibold text-white mb-1">ม้วนฟิล์มพร้อมแล้ว!</h2>
+            <p class="text-xs text-zinc-400 mb-6">ผู้ใช้งาน: <span id="ready-username-display" class="font-mono text-film-accent font-semibold">---</span><br>พร้อมบันทึกความทรงจำจำนวน 36 ภาพ</p>
+
+            <button id="btn-start-shooting" class="w-full py-3.5 px-6 bg-film-accent hover:bg-amber-400 text-black font-semibold rounded-full shadow-lg transition active:scale-95 flex items-center justify-center space-x-2">
+                <i class="fa-solid fa-camera"></i>
+                <span>เริ่มถ่ายภาพ</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- เอฟเฟกต์แฟลชสีขาว -->
+    <div id="flash-overlay" class="fixed inset-0 bg-white pointer-events-none opacity-0 z-50"></div>
+
+    <!-- ส่วนหัว: แถบด้านบนสไตล์โลหะกล้องฟิล์มคลาสสิก -->
+    <header class="film-metal flex items-center justify-between px-4 py-2.5 z-20 shrink-0">
+        <div class="flex items-center space-x-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-red-600 shadow-[0_0_6px_rgba(220,38,38,0.85)] border border-red-400/50"></span>
+            <span class="font-semibold tracking-widest text-sm sm:text-base text-zinc-100 drop-shadow">TODAY <span class="text-film-accent">CAM</span></span>
+        </div>
+
+        <!-- ช่องหน้าต่างนับจำนวนภาพแบบกลไก (Mechanical Frame Counter) -->
+        <div class="flex items-center bg-[#090909] px-3 py-1 rounded border-2 border-zinc-600 shadow-[inset_0_2px_6px_rgba(0,0,0,0.95)]">
+            <span class="font-mono text-[9px] text-zinc-500 mr-1.5 tracking-widest uppercase">EXP</span>
+            <span id="shot-counter" class="font-mono text-lg text-film-accent leading-none tracking-wider drop-shadow-[0_0_4px_rgba(245,158,11,0.5)]">36</span>
+            <span class="font-mono text-[10px] text-zinc-600 ml-1 leading-none">/36</span>
+        </div>
+
+        <!-- ป้ายระบุรุ่น / พื้นที่สมดุลฝั่งขวา -->
+        <div class="text-right leading-tight">
+            <div class="font-mono text-[9px] tracking-widest text-zinc-400 uppercase">35mm</div>
+            <div class="font-mono text-[8px] tracking-widest text-zinc-500 uppercase">ISO 400</div>
+        </div>
+    </header>
+
+    <!-- สถานะการอัปโหลดล่าสุด -->
+    <div id="status-bar" class="flex items-center justify-between px-4 py-1 bg-[#111111] border-b border-zinc-800/80 text-[11px] text-zinc-400 shrink-0 z-20">
+        <div class="flex items-center space-x-2 truncate">
+            <i id="status-icon" class="fa-solid fa-camera text-zinc-400 hidden"></i>
+            <span id="status-text" class="truncate"></span>
+        </div>
+        <span id="user-badge" class="font-mono text-[10px] tracking-wider text-film-accent/80 ml-2 shrink-0">USER_---</span>
+    </div>
+
+    <!-- พื้นที่หลัก: บอดี้กล้องหนังสีดำ + ช่องมองภาพ (Viewfinder) สัดส่วน 3:4 -->
+    <main class="film-leather relative flex-1 flex flex-col items-center justify-center overflow-hidden p-3 sm:p-4">
+        <!-- กรอบช่องมองภาพแบบกล้องฟิล์ม 3:4 แนวตั้ง -->
+        <div class="relative h-full max-h-full aspect-[3/4] max-w-full overflow-hidden flex items-center justify-center bg-black rounded-md border-[5px] border-[#0b0b0b] ring-1 ring-zinc-600/60 shadow-[0_12px_32px_rgba(0,0,0,0.9),inset_0_0_24px_rgba(0,0,0,0.75)]">
+            <!-- วิดีโอจากกล้อง -->
+            <video id="camera-video" autoplay playsinline muted class="w-full h-full object-cover transition-[filter] duration-300"></video>
+            
+            <!-- Canvas ซ่อนสำหรับแคปเจอร์ภาพ -->
+            <canvas id="capture-canvas" class="hidden"></canvas>
+
+            <!-- กรอบเล็งภาพแบบ Viewfinder กล้องฟิล์ม (Frame Lines + Center Crosshair) -->
+            <div class="absolute inset-0 pointer-events-none flex flex-col justify-between p-4 sm:p-5">
+                <div class="flex justify-between">
+                    <div class="w-5 h-5 border-t border-l border-white/60"></div>
+                    <div class="w-5 h-5 border-t border-r border-white/60"></div>
+                </div>
+                <!-- เส้นกากบาทเล็งจุดกึ่งกลางแบบ Rangefinder -->
+                <div class="self-center w-6 h-6 flex items-center justify-center opacity-50">
+                    <div class="w-6 h-[1px] bg-white/70 absolute"></div>
+                    <div class="h-6 w-[1px] bg-white/70 absolute"></div>
+                    <div class="w-2 h-2 rounded-full border border-white/70"></div>
+                </div>
+                <div class="flex justify-between items-end">
+                    <div class="w-5 h-5 border-b border-l border-white/60"></div>
+                    <span id="viewfinder-timestamp" class="font-mono text-[10px] tracking-[0.15em] text-film-accent drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] text-center">-- --- ---- --:--</span>
+                    <div class="w-5 h-5 border-b border-r border-white/60"></div>
+                </div>
+            </div>
+
+            <!-- ป้ายแสดงชื่อ Film Simulation มุมซ้ายบน -->
+            <div id="active-filter-badge" class="absolute top-2.5 left-2.5 bg-black/65 backdrop-blur-sm border border-white/15 px-2.5 py-0.5 rounded flex items-center space-x-1.5 pointer-events-none z-10">
+                <span class="w-1.5 h-1.5 rounded-full bg-film-accent"></span>
+                <span id="active-filter-label" class="font-mono text-[10px] tracking-wider text-zinc-100 uppercase">FQS R</span>
+            </div>
+
+            <!-- ปุ่มเล็กเปิด-ปิดการใส่วันเดือนปีและเวลา มุมขวาบน -->
+            <button type="button" id="btn-toggle-date" class="absolute top-2.5 right-2.5 bg-black/65 hover:bg-black/85 backdrop-blur-sm border border-film-accent/60 px-2 py-0.5 rounded flex items-center space-x-1 z-10 transition active:scale-95" title="เปิด/ปิด การแสดงวันที่และเวลาบนภาพ">
+                <i class="fa-regular fa-clock text-[9px] text-film-accent"></i>
+                <span id="toggle-date-label" class="font-mono text-[9px] tracking-wider text-film-accent uppercase">DATE: ON</span>
+            </button>
+        </div>
+
+        <!-- แถบเลือกโทนสีฟิล์ม Fujifilm (ย้ายออกมาใต้กรอบ 3:4 เพื่อไม่ให้บังภาพ) -->
+        <div id="filter-bar" class="mt-3 px-2 flex justify-center w-full max-w-md z-10 shrink-0">
+            <div class="flex items-center space-x-1.5 bg-[#101010]/95 backdrop-blur-md p-1 rounded-full border border-zinc-700/80 shadow-inner overflow-x-auto no-scrollbar max-w-full">
+                <button type="button" data-filter="fqsR" class="filter-btn px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition bg-film-accent text-black">
+                    FQS R
+                </button>
+                <button type="button" data-filter="fujiC200" class="filter-btn px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition text-zinc-300 hover:text-white">
+                    Fuji C200
+                </button>
+                <button type="button" data-filter="classicChrome" class="filter-btn px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition text-zinc-300 hover:text-white">
+                    Classic Chrome
+                </button>
+                <button type="button" data-filter="velvia" class="filter-btn px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition text-zinc-300 hover:text-white">
+                    Velvia
+                </button>
+                <button type="button" data-filter="provia" class="filter-btn px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition text-zinc-300 hover:text-white">
+                    Provia
+                </button>
+                <button type="button" data-filter="acros" class="filter-btn px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition text-zinc-300 hover:text-white">
+                    Acros
+                </button>
+            </div>
+        </div>
+
+        <!-- ข้อความแจ้งเตือนเมื่อฟิล์มหมด 36 ภาพ -->
+        <div id="roll-finished-overlay" class="hidden absolute inset-0 bg-black/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-10">
+            <div class="w-16 h-16 rounded-full bg-film-accent/20 flex items-center justify-center mb-4">
+                <i class="fa-solid fa-film text-3xl text-film-accent"></i>
+            </div>
+            <h2 id="roll-finished-title" class="text-xl font-semibold text-white mb-2">ฟิล์มหมดม้วนแล้ว! (36/36)</h2>
+            <p id="roll-finished-desc" class="text-sm text-zinc-400 mb-6 max-w-xs">คุณได้ถ่ายภาพครบตามโควตา 36 ภาพเรียบร้อยแล้ว กดปุ่มด้านล่างเพื่อปิดม้วนฟิล์มและอัปโหลดภาพทั้งหมดขึ้น Google Drive</p>
+            <div class="flex flex-col space-y-3 w-full max-w-xs">
+                <button id="btn-close-roll-finished" class="w-full px-6 py-3 bg-emerald-500 hover:bg-emerald-400 text-white font-medium rounded-full shadow-lg transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
+                    ปิดม้วนฟิล์ม
+                </button>
+                <button id="btn-new-roll-finished" class="hidden w-full px-6 py-3 bg-film-accent hover:bg-amber-400 text-black font-semibold rounded-full shadow-lg transition active:scale-95 flex items-center justify-center">
+                    <i class="fa-solid fa-rotate-right mr-2"></i>เปิดม้วนฟิล์มใหม่ (36 ภาพ)
+                </button>
+                <button id="btn-view-gallery-finished" class="w-full px-6 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-white font-medium rounded-full border border-zinc-700 transition active:scale-95">
+                    <i class="fa-solid fa-images mr-2"></i>ดูภาพที่ถ่ายทั้งหมด
+                </button>
+            </div>
+        </div>
+
+        <!-- ข้อความแจ้งเตือนกรณีเปิดกล้องสดไม่ได้ (เช่น เปิดผ่าน Apps Script Iframe) -->
+        <div id="camera-error" class="hidden absolute inset-0 bg-zinc-900 flex flex-col items-center justify-center p-6 text-center z-10">
+            <i class="fa-solid fa-camera text-4xl text-film-accent mb-3"></i>
+            <p class="text-white font-medium mb-1">โหมดกล้องถ่ายภาพบนมือถือ</p>
+            <p id="camera-error-msg" class="text-xs text-zinc-400 mb-4 max-w-xs">เลือกโทนสีฟิล์มด้านล่าง แล้วกดปุ่มเพื่อเปิดกล้องถ่ายรูป (ฟิลเตอร์จะถูกใส่ให้ทันทีหลังถ่ายเสร็จ)</p>
+
+            <!-- แถบเลือกโทนสีฟิล์ม Fujifilm สำหรับโหมดกล้องมือถือ (iPhone / Apps Script) -->
+            <div class="w-full max-w-xs mb-5 flex justify-center">
+                <div class="flex items-center space-x-1.5 bg-black/70 backdrop-blur-md p-1.5 rounded-full border border-white/15 overflow-x-auto no-scrollbar max-w-full">
+                    <button type="button" data-filter="fqsR" class="filter-btn px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition bg-film-accent text-black">
+                        FQS R
+                    </button>
+                    <button type="button" data-filter="fujiC200" class="filter-btn px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition text-zinc-300 hover:text-white">
+                        Fuji C200
+                    </button>
+                    <button type="button" data-filter="classicChrome" class="filter-btn px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition text-zinc-300 hover:text-white">
+                        Classic Chrome
+                    </button>
+                    <button type="button" data-filter="velvia" class="filter-btn px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition text-zinc-300 hover:text-white">
+                        Velvia
+                    </button>
+                    <button type="button" data-filter="provia" class="filter-btn px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition text-zinc-300 hover:text-white">
+                        Provia
+                    </button>
+                    <button type="button" data-filter="acros" class="filter-btn px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition text-zinc-300 hover:text-white">
+                        Acros
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex flex-col space-y-2.5 w-full max-w-xs">
+                <label for="native-camera-input" class="w-full px-5 py-3 bg-film-accent hover:bg-amber-400 text-black font-semibold rounded-full shadow-lg transition active:scale-95 cursor-pointer flex items-center justify-center space-x-2">
+                    <i class="fa-solid fa-camera"></i>
+                    <span>เปิดกล้องถ่ายรูปทันที</span>
+                </label>
+                <input id="native-camera-input" type="file" accept="image/*" capture="environment" class="hidden">
+                <button id="btn-retry-camera" class="w-full px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-full text-xs transition border border-zinc-700">
+                    ลองเปิดกล้องสดอีกครั้ง
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- ส่วนควบคุมด้านล่าง: บอดี้ล่างกล้องฟิล์ม + ปุ่มชัตเตอร์โลหะวินเทจ -->
+    <footer class="film-metal border-t border-zinc-700/80 px-6 py-4 shrink-0 z-20">
+        <div class="max-w-md mx-auto flex items-center justify-between">
+            <!-- ปุ่มเปิดแกลเลอรี (ดูภาพที่ถ่ายไป) -->
+            <button id="btn-open-gallery" class="relative w-12 h-12 rounded-lg bg-[#0d0d0d] border-2 border-zinc-600 shadow-inner overflow-hidden flex items-center justify-center hover:border-film-accent transition active:scale-95">
+                <i id="gallery-placeholder-icon" class="fa-solid fa-images text-zinc-400"></i>
+                <img id="last-photo-thumb" src="" alt="Last photo" class="hidden w-full h-full object-cover">
+            </button>
+
+            <!-- ปุ่มชัตเตอร์โลหะสไตล์กล้องฟิล์ม -->
+            <button id="btn-shutter" class="relative w-[76px] h-[76px] rounded-full p-1.5 bg-gradient-to-b from-zinc-600 to-zinc-900 border-2 border-zinc-500 shadow-[0_6px_16px_rgba(0,0,0,0.85)] flex items-center justify-center transition active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed">
+                <div class="retro-shutter w-full h-full rounded-full flex items-center justify-center">
+                    <div class="w-10 h-10 rounded-full border border-zinc-400/70 bg-gradient-to-b from-white/60 to-transparent"></div>
+                </div>
+            </button>
+
+            <!-- ปุ่มสลับกล้องหน้า/หลัง -->
+            <button id="btn-switch-camera" class="w-12 h-12 rounded-full bg-gradient-to-b from-zinc-700 to-zinc-900 border border-zinc-500 shadow-md flex items-center justify-center text-zinc-200 hover:border-film-accent transition active:scale-95" title="สลับกล้อง">
+                <i class="fa-solid fa-camera-rotate text-lg"></i>
+            </button>
+        </div>
+    </footer>
+
+    <!-- Modal: แกลเลอรีภาพที่ถ่าย -->
+    <div id="gallery-modal" class="hidden fixed inset-0 bg-black/95 z-40 flex flex-col">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-zinc-800 bg-film-body">
+            <div>
+                <h3 class="font-medium text-white">ภาพในม้วนฟิล์มนี้</h3>
+                <p id="gallery-count-text" class="text-xs text-zinc-400">0 จาก 36 ภาพ</p>
+            </div>
+            <button id="btn-close-gallery" class="p-2 text-zinc-400 hover:text-white rounded-full bg-zinc-800">
+                <i class="fa-solid fa-xmark text-lg w-6 h-6 flex items-center justify-center"></i>
+            </button>
+        </div>
+        <div id="gallery-grid" class="flex-1 overflow-y-auto p-3 grid grid-cols-3 gap-2 content-start">
+            <!-- รายการรูปภาพจะถูกเติมที่นี่ด้วย JS -->
+        </div>
+        <div id="gallery-empty" class="flex-1 flex flex-col items-center justify-center text-zinc-500 p-6">
+            <i class="fa-regular fa-image text-4xl mb-2"></i>
+            <p class="text-sm">ยังไม่มีภาพถ่ายในม้วนนี้</p>
+        </div>
+        <!-- แถบปุ่มปิดม้วนฟิล์มและอัปโหลดขึ้น Google Drive ด้านล่างแกลเลอรี -->
+        <div id="gallery-footer" class="p-4 border-t border-zinc-800 bg-film-body shrink-0 space-y-2.5">
+            <button id="btn-close-roll-gallery" class="w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-white font-medium rounded-xl shadow-lg transition active:scale-95 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
+                <span>ปิดม้วนฟิล์ม</span>
+            </button>
+            <button id="btn-new-roll-gallery" class="hidden w-full py-3 bg-film-accent hover:bg-amber-400 text-black font-semibold rounded-xl shadow-lg transition active:scale-95 flex items-center justify-center">
+                <i class="fa-solid fa-rotate-right mr-2"></i>
+                <span>เปิดม้วนฟิล์มใหม่ (36 ภาพ)</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal: ดูภาพขยายเต็มจอ (Photo Viewer) -->
+    <div id="photo-viewer-modal" class="hidden fixed inset-0 bg-black/95 backdrop-blur-sm z-50 flex flex-col">
+        <div class="flex items-center justify-between px-4 py-3 bg-black/60 border-b border-zinc-800 shrink-0">
+            <div class="flex items-center space-x-2">
+                <span id="viewer-shot-label" class="font-mono text-sm text-film-accent">#1</span>
+                <span id="viewer-status-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300"></span>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button id="btn-delete-viewer-photo" class="p-2 text-red-400 hover:text-red-300 hover:bg-red-500/20 rounded-full bg-zinc-800/80 transition active:scale-95" title="ลบภาพนี้">
+                    <i class="fa-solid fa-trash-can text-base w-6 h-6 flex items-center justify-center"></i>
+                </button>
+                <button id="btn-close-viewer" class="p-2 text-zinc-300 hover:text-white rounded-full bg-zinc-800/80 transition active:scale-95" title="ปิดหน้าต่างดูภาพ">
+                    <i class="fa-solid fa-xmark text-lg w-6 h-6 flex items-center justify-center"></i>
+                </button>
+            </div>
+        </div>
+        <div id="viewer-backdrop" class="flex-1 flex items-center justify-center p-2 sm:p-4 overflow-hidden">
+            <img id="viewer-image" src="" alt="Full view" class="max-w-full max-h-full object-contain rounded-lg shadow-2xl">
+        </div>
+    </div>
+
+    <!-- Modal: ยืนยันการลบภาพ (แทน confirm) -->
+    <div id="delete-confirm-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-[60] flex items-center justify-center p-6">
+        <div class="w-full max-w-xs bg-film-body border border-zinc-700 rounded-2xl p-5 shadow-2xl text-center">
+            <div class="w-12 h-12 rounded-full bg-red-500/15 flex items-center justify-center mx-auto mb-3">
+                <i class="fa-solid fa-trash-can text-xl text-red-400"></i>
+            </div>
+            <h3 class="text-base font-semibold text-white mb-1">ลบภาพนี้ใช่ไหม?</h3>
+            <p id="delete-confirm-desc" class="text-xs text-zinc-400 mb-5">หากลบแล้วจะไม่สามารถกู้คืนได้ และระบบจะคืนโควตาช็อตให้คุณ 1 ภาพ</p>
+            <div class="flex space-x-2.5">
+                <button id="btn-cancel-delete" class="flex-1 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-sm font-medium rounded-xl transition active:scale-95">
+                    ยกเลิก
+                </button>
+                <button id="btn-confirm-delete" class="flex-1 py-2.5 bg-red-500 hover:bg-red-400 text-white text-sm font-medium rounded-xl transition active:scale-95">
+                    ลบภาพ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification (แทน alert) -->
+    <div id="toast" class="fixed bottom-28 left-1/2 -translate-x-1/2 bg-zinc-800 text-white text-xs px-4 py-2 rounded-full shadow-xl border border-zinc-700 opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+        ข้อความแจ้งเตือน
+    </div>
+
+    <script>
+        /**
+         * ระบบจัดการกล้องฟิล์ม 36 ภาพ และเชื่อมต่อ Google Drive
+         */
+        const MAX_SHOTS = 36;
+        const STORAGE_KEY_SHOTS = 'filmcam36_shots_taken';
+        const STORAGE_KEY_USER = 'filmcam36_user_id';
+        const STORAGE_KEY_ROLL_CLOSED = 'filmcam36_roll_closed';
+        const DB_NAME = 'filmcam36_db';
+        const DB_STORE_PHOTOS = 'photos';
+
+        // [สำคัญสำหรับ Netlify / GitHub Pages] ใส่ Google Apps Script Web App URL (ที่ลงท้ายด้วย /exec) ที่นี่
+        const DEFAULT_DRIVE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxmagfk8CyBfELyxCV7cwjGXLnPN2ExT5ctI2V_vxW2coEVAP3KlneEEMRNms5XBvRu/exec"; 
+
+        // Helper จัดการ IndexedDB สำหรับเก็บรูปถ่ายข้ามการรีเฟรช
+        function openPhotoDB() {
+            return new Promise((resolve, reject) => {
+                const req = indexedDB.open(DB_NAME, 1);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(DB_STORE_PHOTOS)) {
+                        db.createObjectStore(DB_STORE_PHOTOS, { keyPath: 'id' });
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function savePhotoToDB(photoItem) {
+            try {
+                const db = await openPhotoDB();
+                const tx = db.transaction(DB_STORE_PHOTOS, 'readwrite');
+                tx.objectStore(DB_STORE_PHOTOS).put(photoItem);
+                db.close();
+            } catch (err) {
+                console.error('IndexedDB Save Error:', err);
+            }
+        }
+
+        async function loadAllPhotosFromDB() {
+            try {
+                const db = await openPhotoDB();
+                return await new Promise((resolve, reject) => {
+                    const tx = db.transaction(DB_STORE_PHOTOS, 'readonly');
+                    const req = tx.objectStore(DB_STORE_PHOTOS).getAll();
+                    req.onsuccess = () => {
+                        const items = req.result || [];
+                        items.sort((a, b) => b.shotNumber - a.shotNumber);
+                        db.close();
+                        resolve(items);
+                    };
+                    req.onerror = () => {
+                        db.close();
+                        reject(req.error);
+                    };
+                });
+            } catch (err) {
+                console.error('IndexedDB Load Error:', err);
+                return [];
+            }
+        }
+
+        async function clearPhotosFromDB() {
+            try {
+                const db = await openPhotoDB();
+                const tx = db.transaction(DB_STORE_PHOTOS, 'readwrite');
+                tx.objectStore(DB_STORE_PHOTOS).clear();
+                db.close();
+            } catch (err) {
+                console.error('IndexedDB Clear Error:', err);
+            }
+        }
+
+        async function deletePhotoFromDB(photoId) {
+            try {
+                const db = await openPhotoDB();
+                const tx = db.transaction(DB_STORE_PHOTOS, 'readwrite');
+                tx.objectStore(DB_STORE_PHOTOS).delete(photoId);
+                db.close();
+            } catch (err) {
+                console.error('IndexedDB Delete Error:', err);
+            }
+        }
+
+        // ฟิลเตอร์จำลองฟิล์ม Fujifilm (ทำงานทันทีที่เข้าใช้งาน)
+        const FUJI_FILTERS = {
+            fqsR: {
+                name: 'FQS R',
+                css: 'contrast(0.96) saturate(0.92) sepia(0.14) brightness(1.06) hue-rotate(-4deg)'
+            },
+            fujiC200: {
+                name: 'Fuji C200',
+                css: 'contrast(1.06) saturate(1.12) sepia(0.18) brightness(1.04) hue-rotate(-8deg)'
+            },
+            classicChrome: {
+                name: 'Classic Chrome',
+                css: 'contrast(1.12) saturate(0.78) sepia(0.12) brightness(0.98)'
+            },
+            velvia: {
+                name: 'Velvia',
+                css: 'contrast(1.18) saturate(1.38) brightness(0.98)'
+            },
+            provia: {
+                name: 'Provia',
+                css: 'contrast(1.06) saturate(1.08) brightness(1.02)'
+            },
+            acros: {
+                name: 'Acros',
+                css: 'grayscale(1) contrast(1.28) brightness(0.96)'
+            }
+        };
+
+        let state = {
+            userId: '',
+            shotsTaken: 0,
+            photos: [],
+            facingMode: 'environment',
+            stream: null,
+            driveUrl: DEFAULT_DRIVE_WEB_APP_URL,
+            activeFilter: 'fqsR',
+            showDateStamp: true,
+            isRollClosed: false,
+            isUploadingRoll: false,
+            currentViewerPhotoId: null,
+            pendingDeletePhotoId: null
+        };
+
+        // อ้างอิง DOM Elements
+        const video = document.getElementById('camera-video');
+        const canvas = document.getElementById('capture-canvas');
+        const shotCounter = document.getElementById('shot-counter');
+        const btnShutter = document.getElementById('btn-shutter');
+        const btnSwitchCamera = document.getElementById('btn-switch-camera');
+        const flashOverlay = document.getElementById('flash-overlay');
+        const rollFinishedOverlay = document.getElementById('roll-finished-overlay');
+        const cameraError = document.getElementById('camera-error');
+        const statusIcon = document.getElementById('status-icon');
+        const statusText = document.getElementById('status-text');
+        const userBadge = document.getElementById('user-badge');
+        const lastPhotoThumb = document.getElementById('last-photo-thumb');
+        const galleryPlaceholderIcon = document.getElementById('gallery-placeholder-icon');
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initAppState();
+            applyFilter(state.activeFilter);
+            updateViewfinderTimestamp();
+            setInterval(updateViewfinderTimestamp, 1000);
+            bindEvents();
+        });
+
+        // สร้างข้อความ วัน เดือน ปี และเวลา (เช่น 17 Dec 2026 21:59)
+        function formatPhotoTimestamp(date = new Date()) {
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const day = String(date.getDate()).padStart(2, '0');
+            const month = months[date.getMonth()];
+            const year = date.getFullYear();
+            const hours = String(date.getHours()).padStart(2, '0');
+            const minutes = String(date.getMinutes()).padStart(2, '0');
+            return `${day} ${month} ${year} ${hours}:${minutes}`;
+        }
+
+        // อัปเดตวัน เดือน ปี และเวลาปัจจุบันบนหน้าจอกล้อง
+        function updateViewfinderTimestamp() {
+            const el = document.getElementById('viewfinder-timestamp');
+            if (!el) return;
+            if (!state.showDateStamp) {
+                el.classList.add('opacity-0');
+                return;
+            }
+            el.classList.remove('opacity-0');
+            el.textContent = formatPhotoTimestamp(new Date());
+        }
+
+        // สลับเปิด-ปิดการแสดงและฝังวันเดือนปีเวลาบนภาพ
+        function toggleDateStamp() {
+            state.showDateStamp = !state.showDateStamp;
+            const btn = document.getElementById('btn-toggle-date');
+            const label = document.getElementById('toggle-date-label');
+            const icon = btn ? btn.querySelector('i') : null;
+
+            if (state.showDateStamp) {
+                if (btn) btn.className = 'absolute top-2.5 right-2.5 bg-black/65 hover:bg-black/85 backdrop-blur-sm border border-film-accent/60 px-2 py-0.5 rounded flex items-center space-x-1 z-10 transition active:scale-95';
+                if (label) {
+                    label.textContent = 'DATE: ON';
+                    label.className = 'font-mono text-[9px] tracking-wider text-film-accent uppercase';
+                }
+                if (icon) icon.className = 'fa-regular fa-clock text-[9px] text-film-accent';
+                showToast('เปิดการใส่วันเดือนปีและเวลาแล้ว');
+            } else {
+                if (btn) btn.className = 'absolute top-2.5 right-2.5 bg-black/65 hover:bg-black/85 backdrop-blur-sm border border-white/15 px-2 py-0.5 rounded flex items-center space-x-1 z-10 transition active:scale-95';
+                if (label) {
+                    label.textContent = 'DATE: OFF';
+                    label.className = 'font-mono text-[9px] tracking-wider text-zinc-400 uppercase';
+                }
+                if (icon) icon.className = 'fa-regular fa-clock text-[9px] text-zinc-400';
+                showToast('ปิดการใส่วันเดือนปีและเวลาแล้ว');
+            }
+            updateViewfinderTimestamp();
+        }
+
+        // ฝังวัน เดือน ปี และเวลาลงบนภาพถ่ายด้วยฟอนต์เดียวกับหน้าจอกล้อง (Share Tech Mono)
+        function drawTimestampOnCanvas(ctx, width, height) {
+            if (!state.showDateStamp) return;
+            const timestamp = formatPhotoTimestamp(new Date());
+            const fontSize = Math.round(width * 0.036); // ~39px สำหรับภาพกว้าง 1080px
+            ctx.save();
+            ctx.font = `${fontSize}px "Share Tech Mono", monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+
+            // เงาสีดำและแสงเรืองสีส้มแบบตัวเลขวันที่กล้องฟิล์ม
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+            ctx.shadowBlur = 6;
+            ctx.shadowOffsetX = 1;
+            ctx.shadowOffsetY = 1;
+            ctx.fillStyle = '#f59e0b';
+
+            const marginY = Math.round(height * 0.042);
+            ctx.fillText(timestamp, width / 2, height - marginY);
+            ctx.restore();
+        }
+
+        // เปลี่ยนและแสดงผลฟิลเตอร์ Fujifilm บน Viewfinder
+        function applyFilter(filterKey) {
+            const filter = FUJI_FILTERS[filterKey] || FUJI_FILTERS.fqsR;
+            state.activeFilter = filterKey;
+            video.style.filter = filter.css;
+
+            const badgeLabel = document.getElementById('active-filter-label');
+            if (badgeLabel) {
+                badgeLabel.textContent = filter.name;
+            }
+
+            // อัปเดตสถานะปุ่มที่ถูกเลือกให้ซิงค์กันทั้งหน้ากล้องสดและหน้าโหมดกล้องมือถือ (iPhone)
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                if (btn.dataset.filter === filterKey) {
+                    btn.className = 'filter-btn px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition bg-film-accent text-black';
+                } else {
+                    btn.className = 'filter-btn px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition text-zinc-300 hover:text-white';
+                }
+            });
+        }
+
+        // โหลดข้อมูลผู้ใช้ จำนวนรูป และภาพถ่ายจาก IndexedDB
+        async function initAppState() {
+            let savedUser = localStorage.getItem(STORAGE_KEY_USER);
+            if (!savedUser) {
+                savedUser = 'USER_' + Math.random().toString(36).substring(2, 8).toUpperCase();
+                localStorage.setItem(STORAGE_KEY_USER, savedUser);
+            }
+            state.userId = savedUser;
+            userBadge.textContent = state.userId;
+
+            const savedShots = parseInt(localStorage.getItem(STORAGE_KEY_SHOTS) || '0', 10);
+            state.shotsTaken = isNaN(savedShots) ? 0 : Math.min(savedShots, MAX_SHOTS);
+            state.isRollClosed = localStorage.getItem(STORAGE_KEY_ROLL_CLOSED) === 'true';
+            state.driveUrl = DEFAULT_DRIVE_WEB_APP_URL;
+
+            // โหลดภาพทั้งหมดจาก IndexedDB เสมอ แม้จะปิดม้วนฟิล์มแล้ว เพื่อให้ภาพยังอยู่ในอัลบั้มเมื่อรีเฟรช
+            const savedPhotos = await loadAllPhotosFromDB();
+            if (savedPhotos.length > 0) {
+                state.photos = savedPhotos;
+                // ซิงค์จำนวนช็อตให้ตรงกับจำนวนภาพที่เก็บไว้จริง เพื่อป้องกันการคลาดเคลื่อนหลังรีเฟรช
+                state.shotsTaken = Math.min(savedPhotos.length, MAX_SHOTS);
+                localStorage.setItem(STORAGE_KEY_SHOTS, state.shotsTaken.toString());
+
+                // ตรวจสอบว่าถ้าปิดม้วนฟิล์มไปแล้ว ให้คงสถานะปิดม้วนฟิล์มไว้
+                if (state.isRollClosed) {
+                    statusIcon.className = 'fa-solid fa-cloud-check text-emerald-400';
+                    statusText.textContent = 'ปิดม้วนฟิล์มแล้ว (บันทึกภาพในอัลบั้มไว้ครบ)';
+                }
+
+                lastPhotoThumb.src = savedPhotos[0].dataUrl;
+                lastPhotoThumb.classList.remove('hidden');
+                galleryPlaceholderIcon.classList.add('hidden');
+            }
+
+            updateUI();
+            renderGallery();
+        }
+
+        // อัปเดต UI ตัวนับภาพและสถานะต่างๆ
+        function updateUI() {
+            const remaining = MAX_SHOTS - state.shotsTaken;
+            shotCounter.textContent = remaining.toString().padStart(2, '0');
+
+            if (remaining <= 5) {
+                shotCounter.classList.remove('text-film-accent');
+                shotCounter.classList.add('text-red-500');
+            } else {
+                shotCounter.classList.add('text-film-accent');
+                shotCounter.classList.remove('text-red-500');
+            }
+
+            const btnCloseRollFinished = document.getElementById('btn-close-roll-finished');
+            const btnCloseRollGallery = document.getElementById('btn-close-roll-gallery');
+            const btnNewRollFinished = document.getElementById('btn-new-roll-finished');
+            const btnNewRollGallery = document.getElementById('btn-new-roll-gallery');
+            const rollFinishedTitle = document.getElementById('roll-finished-title');
+            const rollFinishedDesc = document.getElementById('roll-finished-desc');
+
+            if (remaining <= 0 || state.isRollClosed) {
+                btnShutter.disabled = true;
+                rollFinishedOverlay.classList.remove('hidden');
+                if (state.isRollClosed) {
+                    if (rollFinishedTitle) rollFinishedTitle.textContent = 'ปิดม้วนฟิล์มเรียบร้อยแล้ว!';
+                    if (rollFinishedDesc) rollFinishedDesc.textContent = 'ความทรงจำแสนพิเศษถูกบันทึกแล้ว กดปุ่มด้านล่างเพื่อเปิดม้วนฟิล์มใหม่';
+                    if (btnCloseRollFinished) {
+                        btnCloseRollFinished.disabled = true;
+                        btnCloseRollFinished.innerHTML = 'ปิดม้วนฟิล์มแล้ว';
+                    }
+                    if (btnCloseRollGallery) {
+                        btnCloseRollGallery.disabled = true;
+                        btnCloseRollGallery.innerHTML = 'ปิดม้วนฟิล์มแล้ว';
+                    }
+                    if (btnNewRollFinished) btnNewRollFinished.classList.remove('hidden');
+                    if (btnNewRollGallery) btnNewRollGallery.classList.remove('hidden');
+                } else {
+                    if (rollFinishedTitle) rollFinishedTitle.textContent = 'ฟิล์มหมดม้วนแล้ว! (36/36)';
+                    if (rollFinishedDesc) rollFinishedDesc.textContent = 'คุณได้ถ่ายภาพครบตามโควตา 36 ภาพเรียบร้อยแล้ว กดปุ่มด้านล่างเพื่อปิดม้วนฟิล์มและอัปโหลดภาพทั้งหมดขึ้น Google Drive';
+                    if (btnCloseRollFinished && !state.isUploadingRoll) {
+                        btnCloseRollFinished.disabled = false;
+                        btnCloseRollFinished.innerHTML = 'ปิดม้วนฟิล์ม';
+                    }
+                    if (btnCloseRollGallery && !state.isUploadingRoll) {
+                        btnCloseRollGallery.disabled = false;
+                        btnCloseRollGallery.innerHTML = 'ปิดม้วนฟิล์ม';
+                    }
+                    if (btnNewRollFinished) btnNewRollFinished.classList.add('hidden');
+                    if (btnNewRollGallery) btnNewRollGallery.classList.add('hidden');
+                }
+            } else {
+                btnShutter.disabled = false;
+                rollFinishedOverlay.classList.add('hidden');
+                if (btnCloseRollGallery && !state.isUploadingRoll) {
+                    btnCloseRollGallery.disabled = state.photos.length === 0;
+                    btnCloseRollGallery.innerHTML = 'ปิดม้วนฟิล์ม';
+                }
+                if (btnNewRollFinished) btnNewRollFinished.classList.add('hidden');
+                if (btnNewRollGallery) btnNewRollGallery.classList.add('hidden');
+            }
+
+            if (state.driveUrl || (typeof google !== 'undefined' && google.script && google.script.run) || window.location.hostname.includes('script.google')) {
+                statusIcon.className = 'hidden';
+                statusText.textContent = '';
+            } else {
+                statusIcon.className = 'hidden';
+                statusText.textContent = '';
+            }
+        }
+
+        // เปิดใช้งานกล้องถ่ายภาพสด
+        async function startCamera() {
+            if (state.stream) {
+                state.stream.getTracks().forEach(track => track.stop());
+                state.stream = null;
+            }
+            cameraError.classList.add('hidden');
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                cameraError.classList.remove('hidden');
+                const errMsg = document.getElementById('camera-error-msg');
+                if (errMsg && window.location.hostname.includes('script.google')) {
+                    errMsg.textContent = 'Google Apps Script บล็อกกล้องสดในหน้าเว็บ กรุณาใช้ปุ่มถ่ายรูปด้านล่าง หรือนำไฟล์ HTML ไปโฮสต์บน Netlify Drop เพื่อเปิดกล้องสดได้ 100%';
+                }
+                return;
+            }
+
+            try {
+                // กำหนด attributes ที่จำเป็นสำหรับ iOS Safari
+                video.setAttribute('playsinline', '');
+                video.setAttribute('webkit-playsinline', '');
+                video.muted = true;
+
+                const constraints = {
+                    video: {
+                        facingMode: state.facingMode,
+                        width: { ideal: 1440 },
+                        height: { ideal: 1920 }
+                    },
+                    audio: false
+                };
+                state.stream = await navigator.mediaDevices.getUserMedia(constraints);
+                video.srcObject = state.stream;
+                await video.play();
+            } catch (err) {
+                console.error('Camera Error:', err);
+                cameraError.classList.remove('hidden');
+                const errMsg = document.getElementById('camera-error-msg');
+                if (errMsg && window.location.hostname.includes('script.google')) {
+                    errMsg.textContent = 'Google Apps Script บล็อกกล้องสด กรุณาใช้ปุ่มถ่ายรูปด้านล่าง หรือนำไฟล์ HTML ไปโฮสต์บน Netlify Drop เพื่อเปิดกล้องสดได้ 100%';
+                }
+            }
+        }
+
+        // กดชัตเตอร์เพื่อถ่ายภาพและฝังฟิลเตอร์ระดับพิกเซล (สัดส่วน 3:4)
+        function capturePhoto() {
+            if (state.shotsTaken >= MAX_SHOTS || state.isRollClosed) {
+                showToast(state.isRollClosed ? 'ปิดม้วนฟิล์มแล้ว ไม่สามารถถ่ายเพิ่มได้' : 'ฟิล์มหมดม้วนแล้ว (36/36)');
+                return;
+            }
+            if (!video.videoWidth || !video.videoHeight) {
+                const nativeInput = document.getElementById('native-camera-input');
+                if (nativeInput) {
+                    nativeInput.click();
+                } else {
+                    showToast('กล้องยังไม่พร้อมใช้งาน');
+                }
+                return;
+            }
+
+            flashOverlay.classList.remove('flash-animate');
+            void flashOverlay.offsetWidth;
+            flashOverlay.classList.add('flash-animate');
+
+            const vWidth = video.videoWidth;
+            const vHeight = video.videoHeight;
+            const targetRatio = 3 / 4;
+            const sourceRatio = vWidth / vHeight;
+
+            let sx = 0, sy = 0, sWidth = vWidth, sHeight = vHeight;
+            if (sourceRatio > targetRatio) {
+                sWidth = vHeight * targetRatio;
+                sx = (vWidth - sWidth) / 2;
+            } else {
+                sHeight = vWidth / targetRatio;
+                sy = (vHeight - sHeight) / 2;
+            }
+
+            canvas.width = 1080;
+            canvas.height = 1440;
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            ctx.filter = 'none';
+
+            if (state.facingMode === 'user') {
+                ctx.save();
+                ctx.translate(canvas.width, 0);
+                ctx.scale(-1, 1);
+                ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
+                ctx.restore();
+            } else {
+                ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
+            }
+
+            applyFilterToCanvas(ctx, canvas.width, canvas.height, state.activeFilter);
+            drawTimestampOnCanvas(ctx, canvas.width, canvas.height);
+
+            const imageDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+
+            state.shotsTaken += 1;
+            localStorage.setItem(STORAGE_KEY_SHOTS, state.shotsTaken.toString());
+
+            const photoItem = {
+                id: Date.now(),
+                shotNumber: state.shotsTaken,
+                dataUrl: imageDataUrl,
+                status: 'local'
+            };
+            state.photos.unshift(photoItem);
+            savePhotoToDB(photoItem);
+
+            lastPhotoThumb.src = imageDataUrl;
+            lastPhotoThumb.classList.remove('hidden');
+            galleryPlaceholderIcon.classList.add('hidden');
+
+            updateUI();
+            renderGallery();
+
+            if (state.shotsTaken >= MAX_SHOTS) {
+                showToast('ถ่ายครบ 36 ภาพแล้ว! กดปิดม้วนฟิล์มเพื่อบันทึกความทรงจำ');
+            } else {
+                showToast(`บันทึกภาพที่ ${state.shotsTaken}/${MAX_SHOTS} ลงม้วนฟิล์มแล้ว`);
+            }
+        }
+
+        // ประมวลผลฟิลเตอร์สีระดับพิกเซล (รองรับทั้ง iOS Safari และ Android)
+        function applyFilterToCanvas(ctx, width, height, filterKey) {
+            const filterPresets = {
+                fqsR:          { brightness: 1.06, contrast: 0.96, saturate: 0.92, sepia: 0.14, hueRotate: -4, grayscale: false },
+                fujiC200:      { brightness: 1.04, contrast: 1.06, saturate: 1.12, sepia: 0.18, hueRotate: -8, grayscale: false },
+                classicChrome: { brightness: 0.98, contrast: 1.12, saturate: 0.78, sepia: 0.12, hueRotate: 0,  grayscale: false },
+                velvia:        { brightness: 0.98, contrast: 1.18, saturate: 1.38, sepia: 0,    hueRotate: 0,  grayscale: false },
+                provia:        { brightness: 1.02, contrast: 1.06, saturate: 1.08, sepia: 0,    hueRotate: 0,  grayscale: false },
+                acros:         { brightness: 0.96, contrast: 1.28, saturate: 0,    sepia: 0,    hueRotate: 0,  grayscale: true }
+            };
+
+            const p = filterPresets[filterKey] || filterPresets.fqsR;
+            const imageData = ctx.getImageData(0, 0, width, height);
+            const data = imageData.data;
+
+            const rad = (p.hueRotate * Math.PI) / 180;
+            const cos = Math.cos(rad);
+            const sin = Math.sin(rad);
+            const lumR = 0.213, lumG = 0.715, lumB = 0.072;
+
+            for (let i = 0; i < data.length; i += 4) {
+                let r = data[i];
+                let g = data[i + 1];
+                let b = data[i + 2];
+
+                r *= p.brightness;
+                g *= p.brightness;
+                b *= p.brightness;
+
+                r = (r - 128) * p.contrast + 128;
+                g = (g - 128) * p.contrast + 128;
+                b = (b - 128) * p.contrast + 128;
+
+                if (p.grayscale) {
+                    const gray = lumR * r + lumG * g + lumB * b;
+                    r = g = b = gray;
+                } else {
+                    if (p.saturate !== 1) {
+                        const gray = lumR * r + lumG * g + lumB * b;
+                        r = gray + (r - gray) * p.saturate;
+                        g = gray + (g - gray) * p.saturate;
+                        b = gray + (b - gray) * p.saturate;
+                    }
+                    if (p.sepia > 0) {
+                        const sr = r * 0.393 + g * 0.769 + b * 0.189;
+                        const sg = r * 0.349 + g * 0.686 + b * 0.168;
+                        const sb = r * 0.272 + g * 0.534 + b * 0.131;
+                        r = r * (1 - p.sepia) + sr * p.sepia;
+                        g = g * (1 - p.sepia) + sg * p.sepia;
+                        b = b * (1 - p.sepia) + sb * p.sepia;
+                    }
+                    if (p.hueRotate !== 0) {
+                        const nr = (0.213 + cos * 0.787 - sin * 0.213) * r + (0.715 - cos * 0.715 - sin * 0.715) * g + (0.072 - cos * 0.072 + sin * 0.928) * b;
+                        const ng = (0.213 - cos * 0.213 + sin * 0.143) * r + (0.715 + cos * 0.285 + sin * 0.140) * g + (0.072 - cos * 0.072 - sin * 0.283) * b;
+                        const nb = (0.213 - cos * 0.213 - sin * 0.787) * r + (0.715 - cos * 0.715 + sin * 0.715) * g + (0.072 + cos * 0.928 + sin * 0.072) * b;
+                        r = nr; g = ng; b = nb;
+                    }
+                }
+
+                data[i]     = Math.min(255, Math.max(0, r));
+                data[i + 1] = Math.min(255, Math.max(0, g));
+                data[i + 2] = Math.min(255, Math.max(0, b));
+            }
+
+            ctx.putImageData(imageData, 0, 0);
+        }
+
+        // รองรับการถ่ายภาพผ่านกล้องมือถือโดยตรง (Native Camera Input) สัดส่วน 3:4
+        function handleNativeCameraCapture(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            if (state.shotsTaken >= MAX_SHOTS || state.isRollClosed) {
+                showToast(state.isRollClosed ? 'ปิดม้วนฟิล์มแล้ว ไม่สามารถถ่ายเพิ่มได้' : 'ฟิล์มหมดม้วนแล้ว (36/36)');
+                event.target.value = '';
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const targetRatio = 3 / 4;
+                    const sourceRatio = img.width / img.height;
+                    let sx = 0, sy = 0, sWidth = img.width, sHeight = img.height;
+
+                    if (sourceRatio > targetRatio) {
+                        sWidth = img.height * targetRatio;
+                        sx = (img.width - sWidth) / 2;
+                    } else {
+                        sHeight = img.width / targetRatio;
+                        sy = (img.height - sHeight) / 2;
+                    }
+
+                    canvas.width = 1080;
+                    canvas.height = 1440;
+                    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                    ctx.filter = 'none';
+                    ctx.drawImage(img, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
+
+                    applyFilterToCanvas(ctx, canvas.width, canvas.height, state.activeFilter);
+                    drawTimestampOnCanvas(ctx, canvas.width, canvas.height);
+                    const imageDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+
+                    state.shotsTaken += 1;
+                    localStorage.setItem(STORAGE_KEY_SHOTS, state.shotsTaken.toString());
+
+                    const photoItem = {
+                        id: Date.now(),
+                        shotNumber: state.shotsTaken,
+                        dataUrl: imageDataUrl,
+                        status: 'local'
+                    };
+                    state.photos.unshift(photoItem);
+                    savePhotoToDB(photoItem);
+
+                    lastPhotoThumb.src = imageDataUrl;
+                    lastPhotoThumb.classList.remove('hidden');
+                    galleryPlaceholderIcon.classList.add('hidden');
+
+                    updateUI();
+                    renderGallery();
+
+                    if (state.shotsTaken >= MAX_SHOTS) {
+                        showToast('ถ่ายครบ 36 ภาพแล้ว! กดปิดม้วนฟิล์มเพื่อบันทึกความทรงจำ');
+                    } else {
+                        showToast(`บันทึกภาพที่ ${state.shotsTaken}/${MAX_SHOTS} ลงม้วนฟิล์มแล้ว`);
+                    }
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        // อัปโหลดรูปภาพไปยัง Google Drive ผ่าน Google Apps Script
+        async function uploadToGoogleDrive(photoItem) {
+            photoItem.status = 'uploading';
+            renderGallery();
+
+            try {
+                let result;
+                // กรณีเปิดผ่าน Google Apps Script Web App โดยตรง ให้ใช้ google.script.run
+                if (typeof google !== 'undefined' && google.script && google.script.run) {
+                    result = await new Promise((resolve, reject) => {
+                        google.script.run
+                            .withSuccessHandler(resolve)
+                            .withFailureHandler(reject)
+                            .uploadPhotoFromClient({
+                                userId: state.userId,
+                                shotNumber: photoItem.shotNumber,
+                                image: photoItem.dataUrl
+                            });
+                    });
+                } else {
+                    // กรณีเปิดผ่าน Netlify Drop / GitHub Pages ให้ส่งผ่าน fetch(state.driveUrl)
+                    const response = await fetch(state.driveUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'text/plain;charset=utf-8'
+                        },
+                        body: JSON.stringify({
+                            userId: state.userId,
+                            shotNumber: photoItem.shotNumber,
+                            image: photoItem.dataUrl
+                        })
+                    });
+                    result = await response.json();
+                }
+
+                if (result && result.status === 'success') {
+                    photoItem.status = 'uploaded';
+                    await savePhotoToDB(photoItem);
+                    return true;
+                } else {
+                    throw new Error((result && result.message) || 'Upload failed');
+                }
+            } catch (error) {
+                console.error('Upload Error:', error);
+                photoItem.status = 'error';
+                await savePhotoToDB(photoItem);
+                return false;
+            }
+        }
+
+        // ปิดม้วนฟิล์มและอัปโหลดภาพทั้งหมดขึ้น Google Drive
+        async function closeRollAndUpload() {
+            if (state.isRollClosed || state.isUploadingRoll) return;
+            const isAppsScriptEnv = (typeof google !== 'undefined' && google.script && google.script.run) || window.location.hostname.includes('script.google');
+            if (!isAppsScriptEnv && !state.driveUrl) {
+                showToast('ระบบยังไม่ได้เชื่อมต่อ Google Drive กรุณาติดต่อผู้ดูแล');
+                return;
+            }
+            if (state.photos.length === 0) {
+                showToast('ยังไม่มีภาพถ่ายในม้วนนี้');
+                return;
+            }
+
+            state.isUploadingRoll = true;
+            const pendingPhotos = state.photos.filter(p => p.status !== 'uploaded');
+            const total = pendingPhotos.length;
+            let successCount = 0;
+
+            const btnFinished = document.getElementById('btn-close-roll-finished');
+            const btnGallery = document.getElementById('btn-close-roll-gallery');
+            if (btnFinished) {
+                btnFinished.disabled = true;
+                btnFinished.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i>กำลังอัปโหลด (0/${total})...`;
+            }
+            if (btnGallery) {
+                btnGallery.disabled = true;
+                btnGallery.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i>กำลังอัปโหลด (0/${total})...`;
+            }
+
+            statusIcon.className = 'fa-solid fa-spinner fa-spin text-film-accent';
+            statusText.textContent = `กำลังอัปโหลดม้วนฟิล์ม (0/${total})...`;
+
+            for (let i = 0; i < total; i++) {
+                const ok = await uploadToGoogleDrive(pendingPhotos[i]);
+                if (ok) successCount++;
+                const progressText = `กำลังอัปโหลด (${i + 1}/${total})...`;
+                if (btnFinished) btnFinished.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i>${progressText}`;
+                if (btnGallery) btnGallery.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i>${progressText}`;
+                statusText.textContent = `กำลังอัปโหลดม้วนฟิล์ม (${i + 1}/${total})...`;
+            }
+
+            state.isUploadingRoll = false;
+            renderGallery();
+
+            if (successCount === total) {
+                state.isRollClosed = true;
+                localStorage.setItem(STORAGE_KEY_ROLL_CLOSED, 'true');
+                // ไม่ลบภาพออกจาก IndexedDB เพื่อให้ยังจำภาพในอัลบั้มอยู่เสมอแม้รีเฟรชหน้าเว็บ
+                statusIcon.className = 'fa-solid fa-cloud-check text-emerald-400';
+                statusText.textContent = 'ความทรงจำแสนพิเศษถูกบันทึกแล้ว';
+                showToast('ความทรงจำแสนพิเศษถูกบันทึกแล้ว');
+            } else {
+                statusIcon.className = 'fa-solid fa-circle-exclamation text-red-400';
+                statusText.textContent = `อัปโหลดสำเร็จ ${successCount}/${total} ภาพ (กดลองใหม่อีกครั้งได้)`;
+                showToast(`อัปโหลดสำเร็จ ${successCount}/${total} ภาพ กรุณาลองใหม่อีกครั้ง`);
+            }
+            updateUI();
+        }
+
+        // เปิดม้วนฟิล์มใหม่หลังจากปิดม้วนฟิล์มเดิมแล้ว
+        async function startNewRoll() {
+            if (!state.isRollClosed || state.isUploadingRoll) return;
+
+            state.shotsTaken = 0;
+            state.photos = [];
+            state.isRollClosed = false;
+
+            localStorage.setItem(STORAGE_KEY_SHOTS, '0');
+            localStorage.setItem(STORAGE_KEY_ROLL_CLOSED, 'false');
+            await clearPhotosFromDB();
+
+            lastPhotoThumb.src = '';
+            lastPhotoThumb.classList.add('hidden');
+            galleryPlaceholderIcon.classList.remove('hidden');
+
+            document.getElementById('gallery-modal').classList.add('hidden');
+
+            updateUI();
+            renderGallery();
+            showToast('เปิดม้วนฟิล์มใหม่เรียบร้อย! พร้อมถ่ายอีก 36 ภาพ');
+        }
+
+        // แสดงผลแกลเลอรี (ปรับเป็นการ์ดสัดส่วน 3:4)
+        function renderGallery() {
+            const grid = document.getElementById('gallery-grid');
+            const empty = document.getElementById('gallery-empty');
+            const countText = document.getElementById('gallery-count-text');
+
+            countText.textContent = `${state.shotsTaken} จาก ${MAX_SHOTS} ภาพ`;
+
+            if (state.photos.length === 0) {
+                grid.classList.add('hidden');
+                empty.classList.remove('hidden');
+                return;
+            }
+
+            grid.classList.remove('hidden');
+            empty.classList.add('hidden');
+            grid.innerHTML = '';
+
+            state.photos.forEach(photo => {
+                const div = document.createElement('div');
+                div.className = 'relative aspect-[3/4] bg-zinc-900 rounded-lg overflow-hidden border border-zinc-800 cursor-pointer active:scale-95 transition';
+                
+                let badgeHtml = '';
+                if (photo.status === 'uploaded') {
+                    badgeHtml = '<span class="absolute top-1.5 right-1.5 bg-emerald-500/90 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center"><i class="fa-solid fa-check"></i></span>';
+                } else if (photo.status === 'uploading') {
+                    badgeHtml = '<span class="absolute top-1.5 right-1.5 bg-amber-500/90 text-black text-[10px] w-5 h-5 rounded-full flex items-center justify-center"><i class="fa-solid fa-spinner fa-spin"></i></span>';
+                } else if (photo.status === 'error') {
+                    badgeHtml = '<span class="absolute top-1.5 right-1.5 bg-red-500/90 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center"><i class="fa-solid fa-exclamation"></i></span>';
+                }
+
+                div.innerHTML = `
+                    <img src="${photo.dataUrl}" class="w-full h-full object-cover" alt="Shot ${photo.shotNumber}">
+                    <span class="absolute bottom-1 left-1.5 bg-black/70 text-film-accent font-mono text-[10px] px-1.5 py-0.5 rounded">#${photo.shotNumber}</span>
+                    ${!state.isRollClosed && !state.isUploadingRoll ? `<button type="button" class="btn-delete-grid absolute top-1.5 left-1.5 bg-black/65 hover:bg-red-500 text-red-400 hover:text-white text-[10px] w-6 h-6 rounded-full flex items-center justify-center transition active:scale-90" title="ลบภาพนี้"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                    ${badgeHtml}
+                `;
+                const deleteBtn = div.querySelector('.btn-delete-grid');
+                if (deleteBtn) {
+                    deleteBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        requestDeletePhoto(photo.id);
+                    });
+                }
+                div.addEventListener('click', () => openPhotoViewer(photo));
+                grid.appendChild(div);
+            });
+        }
+
+        // เปิดหน้าต่างดูภาพขยายเต็มจอ
+        function openPhotoViewer(photo) {
+            state.currentViewerPhotoId = photo.id;
+            const modal = document.getElementById('photo-viewer-modal');
+            const img = document.getElementById('viewer-image');
+            const shotLabel = document.getElementById('viewer-shot-label');
+            const statusBadge = document.getElementById('viewer-status-badge');
+            const btnDeleteViewer = document.getElementById('btn-delete-viewer-photo');
+
+            img.src = photo.dataUrl;
+            shotLabel.textContent = `ภาพที่ #${photo.shotNumber}/${MAX_SHOTS}`;
+
+            if (btnDeleteViewer) {
+                btnDeleteViewer.classList.toggle('hidden', state.isRollClosed || state.isUploadingRoll);
+            }
+
+            if (photo.status === 'uploaded') {
+                statusBadge.textContent = 'อัปโหลดแล้ว';
+                statusBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+            } else if (photo.status === 'uploading') {
+                statusBadge.textContent = 'กำลังอัปโหลด...';
+                statusBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30';
+            } else if (photo.status === 'error') {
+                statusBadge.textContent = 'อัปโหลดไม่สำเร็จ';
+                statusBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-red-500/20 text-red-400 border border-red-500/30';
+            } else {
+                statusBadge.textContent = 'อยู่ในม้วนฟิล์ม';
+                statusBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700';
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        // ปิดหน้าต่างดูภาพขยายเต็มจอ
+        function closePhotoViewer() {
+            state.currentViewerPhotoId = null;
+            document.getElementById('photo-viewer-modal').classList.add('hidden');
+        }
+
+        // ขอคำยืนยันก่อนลบภาพ
+        function requestDeletePhoto(photoId) {
+            if (state.isRollClosed || state.isUploadingRoll) return;
+            state.pendingDeletePhotoId = photoId;
+            document.getElementById('delete-confirm-modal').classList.remove('hidden');
+        }
+
+        // ลบภาพออกจากคลังภาพและ IndexedDB
+        async function confirmDeletePhoto() {
+            const photoId = state.pendingDeletePhotoId;
+            state.pendingDeletePhotoId = null;
+            document.getElementById('delete-confirm-modal').classList.add('hidden');
+            if (!photoId) return;
+
+            const idx = state.photos.findIndex(p => p.id === photoId);
+            if (idx === -1) return;
+
+            state.photos.splice(idx, 1);
+            await deletePhotoFromDB(photoId);
+
+            state.shotsTaken = Math.max(0, state.shotsTaken - 1);
+            localStorage.setItem(STORAGE_KEY_SHOTS, state.shotsTaken.toString());
+
+            if (state.photos.length > 0) {
+                lastPhotoThumb.src = state.photos[0].dataUrl;
+                lastPhotoThumb.classList.remove('hidden');
+                galleryPlaceholderIcon.classList.add('hidden');
+            } else {
+                lastPhotoThumb.src = '';
+                lastPhotoThumb.classList.add('hidden');
+                galleryPlaceholderIcon.classList.remove('hidden');
+            }
+
+            if (state.currentViewerPhotoId === photoId) {
+                closePhotoViewer();
+            }
+
+            updateUI();
+            renderGallery();
+            showToast('ลบภาพเรียบร้อยแล้ว (คืนโควตา 1 ภาพ)');
+        }
+
+        // แสดงข้อความแจ้งเตือนชั่วคราว (Toast)
+        let toastTimer;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 2500);
+        }
+
+        // เชื่อมต่อ Event Listeners
+        function bindEvents() {
+            const btnEnterCamera = document.getElementById('btn-enter-camera');
+            const welcomeScreen = document.getElementById('welcome-screen');
+            const usernameScreen = document.getElementById('username-screen');
+            const inputUsername = document.getElementById('input-username');
+            const usernameError = document.getElementById('username-error');
+            const btnConfirmUsername = document.getElementById('btn-confirm-username');
+            const readyScreen = document.getElementById('ready-screen');
+            const readyUsernameDisplay = document.getElementById('ready-username-display');
+            const btnStartShooting = document.getElementById('btn-start-shooting');
+
+            // ขั้นที่ 1: หน้าต้อนรับ -> กด "เปิดม้วนฟิล์ม" ขออนุญาตใช้กล้อง แล้วแสดงหน้ากรอกชื่อผู้ใช้งานทันที
+            if (btnEnterCamera && welcomeScreen) {
+                btnEnterCamera.addEventListener('click', async () => {
+                    btnEnterCamera.disabled = true;
+                    btnEnterCamera.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i><span>กำลังขออนุญาตใช้กล้อง...</span>';
+
+                    // ขออนุญาตเข้าถึงกล้องทันที
+                    await startCamera();
+
+                    // ซ่อนหน้าต้อนรับและแสดงหน้ากรอกชื่อผู้ใช้งานทันที
+                    welcomeScreen.classList.add('hidden');
+                    if (usernameScreen) {
+                        usernameScreen.classList.remove('hidden');
+                        if (inputUsername && state.userId && !state.userId.startsWith('USER_')) {
+                            inputUsername.value = state.userId;
+                        }
+                        if (inputUsername) inputUsername.focus();
+                    }
+                });
+            }
+
+            // ขั้นที่ 2: หน้ากรอกชื่อ -> กด "ยืนยัน" เพื่อไปหน้าพร้อมถ่าย
+            if (btnConfirmUsername && inputUsername && usernameScreen) {
+                const submitUsername = () => {
+                    const rawName = inputUsername.value.trim();
+                    const isValidEnglish = /^[a-zA-Z0-9_-]{2,20}$/.test(rawName);
+                    if (!isValidEnglish) {
+                        if (usernameError) usernameError.classList.remove('hidden');
+                        inputUsername.classList.add('border-red-500');
+                        inputUsername.focus();
+                        return;
+                    }
+
+                    if (usernameError) usernameError.classList.add('hidden');
+                    inputUsername.classList.remove('border-red-500');
+
+                    state.userId = rawName.toUpperCase();
+                    localStorage.setItem(STORAGE_KEY_USER, state.userId);
+                    userBadge.textContent = state.userId;
+
+                    if (readyUsernameDisplay) {
+                        readyUsernameDisplay.textContent = state.userId;
+                    }
+
+                    usernameScreen.classList.add('opacity-0', 'pointer-events-none');
+                    setTimeout(() => {
+                        usernameScreen.classList.add('hidden');
+                        if (readyScreen) {
+                            readyScreen.classList.remove('hidden');
+                        }
+                    }, 300);
+                };
+
+                btnConfirmUsername.addEventListener('click', submitUsername);
+                inputUsername.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        submitUsername();
+                    }
+                });
+                inputUsername.addEventListener('input', () => {
+                    if (usernameError) usernameError.classList.add('hidden');
+                    inputUsername.classList.remove('border-red-500');
+                });
+            }
+
+            // ขั้นที่ 3: หน้าพร้อมถ่าย -> กด "เริ่มถ่ายภาพ" เพื่อเข้าสู่หน้ากล้อง
+            if (btnStartShooting && readyScreen) {
+                btnStartShooting.addEventListener('click', () => {
+                    readyScreen.classList.add('opacity-0', 'pointer-events-none');
+                    setTimeout(() => {
+                        readyScreen.classList.add('hidden');
+                    }, 300);
+                    // หากกล้องยังไม่ได้เปิด ให้ลองเปิดอีกครั้ง
+                    if (!state.stream) {
+                        startCamera();
+                    }
+                    showToast(`เปิดม้วนฟิล์มของคุณ ${state.userId} เรียบร้อย!`);
+                });
+            }
+
+            btnShutter.addEventListener('click', capturePhoto);
+
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    applyFilter(btn.dataset.filter);
+                });
+            });
+
+            const btnToggleDate = document.getElementById('btn-toggle-date');
+            if (btnToggleDate) {
+                btnToggleDate.addEventListener('click', toggleDateStamp);
+            }
+
+            btnSwitchCamera.addEventListener('click', () => {
+                state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+                startCamera();
+            });
+
+            document.getElementById('btn-retry-camera').addEventListener('click', startCamera);
+
+            const nativeCameraInput = document.getElementById('native-camera-input');
+            if (nativeCameraInput) {
+                nativeCameraInput.addEventListener('change', handleNativeCameraCapture);
+            }
+
+            document.getElementById('btn-open-gallery').addEventListener('click', () => {
+                renderGallery();
+                document.getElementById('gallery-modal').classList.remove('hidden');
+            });
+            document.getElementById('btn-view-gallery-finished').addEventListener('click', () => {
+                renderGallery();
+                document.getElementById('gallery-modal').classList.remove('hidden');
+            });
+            document.getElementById('btn-close-gallery').addEventListener('click', () => {
+                document.getElementById('gallery-modal').classList.add('hidden');
+            });
+
+            document.getElementById('btn-close-viewer').addEventListener('click', closePhotoViewer);
+            document.getElementById('btn-delete-viewer-photo').addEventListener('click', () => {
+                if (state.currentViewerPhotoId) {
+                    requestDeletePhoto(state.currentViewerPhotoId);
+                }
+            });
+            document.getElementById('btn-cancel-delete').addEventListener('click', () => {
+                state.pendingDeletePhotoId = null;
+                document.getElementById('delete-confirm-modal').classList.add('hidden');
+            });
+            document.getElementById('btn-confirm-delete').addEventListener('click', confirmDeletePhoto);
+            document.getElementById('viewer-backdrop').addEventListener('click', (e) => {
+                if (e.target.id === 'viewer-backdrop') {
+                    closePhotoViewer();
+                }
+            });
+
+            document.getElementById('btn-close-roll-finished').addEventListener('click', closeRollAndUpload);
+            document.getElementById('btn-close-roll-gallery').addEventListener('click', closeRollAndUpload);
+            document.getElementById('btn-new-roll-finished').addEventListener('click', startNewRoll);
+            document.getElementById('btn-new-roll-gallery').addEventListener('click', startNewRoll);
+        }
+    </script>
+</body>
+</html>
